@@ -24,18 +24,85 @@ Other info:
 
 ## Foreseen CACAOv2 -> SIGHT work packages
 
+### 0. Top level: AO and system specs Vincent (and everyone) needs to know about?
+
+- Sizes of everything
+- Latency budget
+- Error budget
+- RTC hardware?
 
 ### 1. Configuration
 
-Defining _moka_ pipelines, defining their configuration and boudaries.
+Defining _moka_ (or, alternatively, CACAOv1) pipelines, defining their configuration and boudaries.
 
-HardwarePipe 1: LGS WFS Nuvu acq
-HardwarePipe 2: DM combinator + BMC DM egress
-HardwarePipe 3: TT projection + OIM TTM
-HardwarePipe 4: TT projection + LGS FSM beam stabilizer
+!!! info "P1: Main LGS pipeline"
+    ```text
+    Nuvu acquisition        -> 
+        Pixel calibration     ->
+            Centroider          ->
+                MVM               ->
+                    Modal control   ->
+                        MVM
+    ```
 
-ComputePipe 1: Pixel calibration + Centroiding + Referencing + MVM1 + modal control + MVM2
-ComputePipe 1': The same, but during AIT when the LGS WFS actually sees the DM.
+    Annex plans:
+    - Regular AO calibration: `takedark`, `takeref`, masking, etc.
+    - Regular AO operations: gain, leak, modal control parameters, etc.
+    - Calibration plans: re-generate and reload actuator matrix. **Needed real-time** ?
+
+
+!!! warning "F1: loader required for P1"
+    F1: RT loader for control matrices
+    - Currently not available without a process Runstop() -> matrix load -> Runstart(); can be <1sec, but not RT.
+    - Obvious venue for RT: ping-pong protected loaded buffers, with a paced loader from SHM (exists from ULTIMATE)
+
+!!! warning "F2: algorithmy -- matrix updates"
+    F2: define the interface clearly -- what does the wozzle mirror actually provide ? Which algorithms are used, and how is the matrix recomputation done.
+    - This computation can be an FPS, doesn't need to.
+    - All it needs to be is a custom moka plan, and invokable for the pipeline (or scheduled).
+
+!!! warning "F3: centroide required for P1"
+    F3: needs a shack-hartmann centroider
+    - Exists for ULTIMATE, KALAO, ARTAO... at least in 3 CACAO forks. Probably in CompactAO as well.
+    - Pick and choose; most likely TCOG is readily available
+    - Probably we want an associated GUI.
+
+
+!!! info "P2: Main BMC Egress"
+    ```text
+    DM combinator ->
+        BMC driver
+    ```
+    - DM combinator adds up all frames with ~5us polling rounds (optimizations available, many features available, but mostly for high contrast).
+    - BMC driver available
+
+!!! warning "D1: egress driver and simulator as MILK CUs"
+    Title says it all; there's an easy template here.
+
+    Contract TBC if the DMComb does the pre-shaping + limits + dtype or if the driver does it (or a mix of both)
+
+!!! info "P3 TT projection + LGS FSM beam stabilizer"
+    ```text
+    MVM (project slopes onto tip-tilt) ->
+        AO controller ?               ->
+            LGS FSM driver
+    Update rates? Integral control needed? Feedback, feedforward?
+
+!!! info "P4 TT projection + OIM TTM"
+    ```text
+    MVM (project BMC onto tip-tilt) ->
+        AO controller ?               ->
+            DM combinator               ->
+                OIM TTM driver
+    ```
+    Update rates? Integral control needed? Feedback, feedforward?
+    Calibration can be made statically, we know how to project the BMC on tip-tilt.
+
+!!! warning "D2 & D3: egress drivers ?"
+    For OIM TTM and LGS FSM; up to manufacturers SDK.
+
+Tasks noted:
+- Memory recollection from the workdir. Modifications from FPS control should be retrieved at deploy time, as they currently are?
 
 ### 2. Calibration algorithms
 
@@ -59,9 +126,12 @@ ComputePipe 1': The same, but during AIT when the LGS WFS actually sees the DM.
 !!! note "Camera interfaces"
     Now this is much harder (in the sense, lots of custom actions and definitions) -- since each camera will have its own controls and parameter set.
 
-### 4. Integration-oriented info/interfaces
+### 4. Integration-oriented info/interfaces & global daemons
 
 - Real-time audit
+- SHM server
+- EPICS command server into MILK/MOKA
+- DB system or mockup thereof
 
 ### 5. Operator-oriented interfaces
 
