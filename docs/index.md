@@ -20,7 +20,7 @@ Other info:
 
 ## SIGHT
 
-![SIGHT RTC block diagram](resources/sight_rtc_block_diagram.png)
+![SIGHT RTC block diagram](resources/sw_annotated.png)
 
 ## Foreseen CACAOv2 -> SIGHT work packages
 
